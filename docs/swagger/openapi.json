@@ -1,0 +1,333 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Captain Eboy Creator Card API",
+    "description": "REST API for creators to publish shareable profile cards with links and service rates.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Application root (no URL versioning)"
+    }
+  ],
+  "tags": [
+    { "name": "Creator Cards", "description": "Create, retrieve, and delete creator cards" },
+    { "name": "Testing", "description": "Automated test suite for creator card test cases" },
+    { "name": "Documentation", "description": "API documentation endpoints" }
+  ],
+  "paths": {
+    "/creator-cards": {
+      "post": {
+        "tags": ["Creator Cards"],
+        "summary": "Create a creator card",
+        "description": "Validates the payload with VSL, applies business rules (slug uniqueness, access_code rules), and persists the card in MongoDB.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateCreatorCardRequest" },
+              "examples": {
+                "fullCreation": {
+                  "summary": "Test Case 1 - Full creation",
+                  "value": {
+                    "title": "George Cooks",
+                    "description": "Weekly cooking podcast",
+                    "slug": "george-cooks",
+                    "creator_reference": "crt_8f2k1m9x4p7w3q5z",
+                    "links": [{ "title": "YouTube", "url": "https://youtube.com/@georgecooks" }],
+                    "service_rates": {
+                      "currency": "NGN",
+                      "rates": [
+                        {
+                          "name": "IG Story Post",
+                          "description": "One story mention",
+                          "amount": 5000000
+                        }
+                      ]
+                    },
+                    "status": "published"
+                  }
+                },
+                "autoSlug": {
+                  "summary": "Test Case 2 - Slug auto-generation",
+                  "value": {
+                    "title": "Ada Designs Things",
+                    "creator_reference": "crt_a1b2c3d4e5f6g7h8",
+                    "status": "published"
+                  }
+                },
+                "privateCard": {
+                  "summary": "Test Case 3 - Private card",
+                  "value": {
+                    "title": "VIP Rate Card",
+                    "creator_reference": "crt_x9y8z7w6v5u4t3s2",
+                    "status": "published",
+                    "access_type": "private",
+                    "access_code": "A1B2C3"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Creator card created successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SuccessResponse" }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or business rule error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/creator-cards/{slug}": {
+      "get": {
+        "tags": ["Creator Cards"],
+        "summary": "Retrieve a creator card by slug",
+        "description": "Public endpoint. Draft cards return 404 NF02. Private cards require the access_code query parameter.",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "george-cooks"
+          },
+          {
+            "name": "access_code",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "minLength": 6, "maxLength": 6 },
+            "description": "Required when access_type is private",
+            "example": "A1B2C3"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Creator card retrieved successfully (access_code is never included)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SuccessResponse" }
+              }
+            }
+          },
+          "403": {
+            "description": "Private card access denied (AC03 or AC04)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Card not found or draft (NF01 or NF02)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Creator Cards"],
+        "summary": "Delete a creator card by slug",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["creator_reference"],
+                "properties": {
+                  "creator_reference": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 20,
+                    "example": "crt_a1b2c3d4e5f6g7h8"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "example": "ada-designs-things"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Creator card deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/SuccessResponse" }
+              }
+            }
+          },
+          "404": {
+            "description": "Card not found (NF01)",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorResponse" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/test/creator-cards": {
+      "post": {
+        "tags": ["Testing"],
+        "summary": "Run all creator card test cases",
+        "description": "Executes the 16 valid and invalid test cases I created for this endpoint against the live services and returns pass/fail results plus a compliance checklist.",
+        "responses": {
+          "200": {
+            "description": "Test suite completed",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TestSuiteResponse" }
+              }
+            }
+          }
+        }
+      }
+    }
+   
+  },
+  "components": {
+    "schemas": {
+      "CreateCreatorCardRequest": {
+        "type": "object",
+        "required": ["title", "creator_reference", "status"],
+        "properties": {
+          "title": { "type": "string", "minLength": 3, "maxLength": 100 },
+          "description": { "type": "string", "maxLength": 500 },
+          "slug": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 50,
+            "description": "Auto-generated from title when omitted"
+          },
+          "creator_reference": { "type": "string", "minLength": 20, "maxLength": 20 },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["title", "url"],
+              "properties": {
+                "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+                "url": { "type": "string", "maxLength": 200 }
+              }
+            }
+          },
+          "service_rates": {
+            "type": "object",
+            "properties": {
+              "currency": { "type": "string", "enum": ["NGN", "USD", "GBP", "GHS"] },
+              "rates": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["name", "description", "amount"],
+                  "properties": {
+                    "name": { "type": "string", "minLength": 3, "maxLength": 100 },
+                    "description": { "type": "string", "maxLength": 250 },
+                    "amount": { "type": "integer", "minimum": 1 }
+                  }
+                }
+              }
+            }
+          },
+          "status": { "type": "string", "enum": ["draft", "published"] },
+          "access_type": { "type": "string", "enum": ["public", "private"], "default": "public" },
+          "access_code": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 6,
+            "description": "Required when access_type is private"
+          }
+        }
+      },
+      "CreatorCard": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "description": "ULID identifier (never _id)" },
+          "title": { "type": "string" },
+          "description": { "type": "string" },
+          "slug": { "type": "string" },
+          "creator_reference": { "type": "string" },
+          "links": { "type": "array", "items": { "type": "object" } },
+          "service_rates": { "type": "object" },
+          "status": { "type": "string", "enum": ["draft", "published"] },
+          "access_type": { "type": "string", "enum": ["public", "private"] },
+          "access_code": {
+            "type": "string",
+            "nullable": true,
+            "description": "Only returned on create/delete, never on GET"
+          },
+          "created": { "type": "integer", "format": "int64" },
+          "updated": { "type": "integer", "format": "int64" },
+          "deleted": { "type": "integer", "format": "int64", "nullable": true }
+        }
+      },
+      "SuccessResponse": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string", "example": "success" },
+          "message": { "type": "string" },
+          "data": { "$ref": "#/components/schemas/CreatorCard" }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string", "example": "error" },
+          "message": { "type": "string" },
+          "code": {
+            "type": "string",
+            "description": "Business rule error code (SL02, AC01, NF01, etc.)"
+          }
+        }
+      },
+      "TestSuiteResponse": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string" },
+          "message": { "type": "string" },
+          "data": {
+            "type": "object",
+            "properties": {
+              "summary": {
+                "type": "object",
+                "properties": {
+                  "total": { "type": "integer" },
+                  "passed": { "type": "integer" },
+                  "failed": { "type": "integer" }
+                }
+              },
+              "test_cases": { "type": "array", "items": { "type": "object" } },
+              "checklist": { "type": "array", "items": { "type": "object" } }
+            }
+          }
+        }
+      }
+    }
+  }
+}
