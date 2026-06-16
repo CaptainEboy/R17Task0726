@@ -102,7 +102,7 @@
             "in": "path",
             "required": true,
             "schema": { "type": "string" },
-            "example": "george-cooks"
+            "example": "vip-rate-card"
           },
           {
             "name": "access_code",
